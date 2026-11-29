@@ -1,0 +1,28 @@
+{
+    "telemetry.telemetryLevel": "off",
+    "workbench.enableExperiments": false,
+    "editor.minimap.enabled": false,
+    "editor.smoothScrolling": false,
+    "editor.cursorSmoothCaretAnimation": "off",
+    "editor.cursorBlinking": "solid",
+    "editor.stickyScroll.enabled": false,
+    "editor.formatOnSave": false,
+    "git.autofetch": false,
+    "extensions.autoUpdate": "on",
+    "extensions.autoCheckUpdates": true,
+    "files.watcherExclude": {
+        "**/node_modules/**": true,
+        "**/.venv/**": true,
+        "**/__pycache__/**": true,
+        "**/.git/objects/**": true
+    },
+    "search.exclude": {
+        "**/node_modules": true,
+        "**/.venv": true,
+        "**/__pycache__": true
+    },
+    "workbench.startupEditor": "none",
+    "telemetry.feedback.enabled": false,
+    "continue.enableTabAutocomplete": true,
+    "chat.disableAIFeatures": true
+}

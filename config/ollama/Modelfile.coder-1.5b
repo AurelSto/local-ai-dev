@@ -1,0 +1,4 @@
+FROM qwen2.5-coder:1.5b
+
+PARAMETER num_thread 2
+PARAMETER num_ctx 2048

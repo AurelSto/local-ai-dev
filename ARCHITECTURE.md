@@ -563,6 +563,12 @@ flowchart TB
 
 The repository relationship represents architectural dependencies rather than Git submodules or mandatory repository nesting.
 
+- `homelab` owns host infrastructure, networking, container operations and shared security guidance.
+- `local-ai` owns the shared Ollama service, AnythingLLM and RAG deployment documentation.
+- `local-ai-dev` owns IDE integration, coding models, development workflows, development-specific security and performance validation.
+
+General Git credential management, identity privacy, secret scanning and shared security validation are maintained in the homelab repository.
+
 ---
 
 ## 10. Network Architecture and Security
@@ -608,7 +614,7 @@ AnythingLLM communicates with the shared host service through:
 http://host.docker.internal:11434
 ```
 
-The existing Docker host gateway mapping and firewall configuration provide the required connectivity.
+The reference deployment uses the Docker host gateway mapping and an explicit UFW allowance for the AnythingLLM subnet to reach port `11434`. The host also has a general allowance for `tailscale0`.
 
 ### 10.3 Security Boundaries
 
@@ -618,7 +624,9 @@ Because the API does not provide authentication by default, access must be contr
 
 Binding to all interfaces must not be interpreted as authorization for unrestricted external access.
 
-Private network access was permitted at the host firewall level in the reference deployment. External reachability, private network access policies, reverse proxies, and tunnel configurations require separate security validation.
+Private network access was permitted at the host firewall level in the reference deployment. External reachability, effective Tailnet ACLs or grants, Docker isolation, reverse proxies and tunnel configurations require separate security validation.
+
+See the [shared AI architecture](https://github.com/AurelSto/local-ai/blob/main/ARCHITECTURE.md) and [infrastructure security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
 
 Machine-specific addresses, credentials, host identifiers, and private network configurations are excluded from this repository.
 
@@ -667,6 +675,13 @@ Software updates, extension downloads, version control operations, and other app
 | Agent and Plan workflows | Not validated |
 | Full external network exposure | Not independently audited |
 | Long-duration workload stability | Not benchmarked |
+| Reference Git credential storage | Validated with limitations |
+| Reboot credential persistence | Deferred |
+| Complete clean installation | Not independently reproduced |
+
+Validation results describe the reference environment at the time of testing. They are not guarantees for future installations or software versions. The Git credential checks do not establish isolation between processes running under the same user account.
+
+See [Security Validation](https://github.com/AurelSto/homelab/blob/main/docs/security/security-validation.md) for shared validation coverage and limitations.
 
 ---
 
@@ -707,7 +722,7 @@ Potential improvements include:
 
 - GPU acceleration through a compatible inference backend.
 - Hardware-specific model and thread configurations.
-- Automated performance regression benchmarks.
+- Automated performance regression benchmarks and repeated-run statistical analysis, building on the existing concurrent inference benchmark.
 - Larger context windows where memory capacity permits.
 - Improved repository-aware AI assistance.
 - Validated tool-calling and agent workflows.
@@ -723,5 +738,7 @@ The existing Continue-to-Ollama interface provides a stable architectural bounda
 - [Installation Guide](INSTALLATION.md)
 - [Performance Benchmarks](BENCHMARKS.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
+- [Development Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
 - [Shared AI Infrastructure](https://github.com/AurelSto/local-ai)
 - [Homelab Infrastructure](https://github.com/AurelSto/homelab)

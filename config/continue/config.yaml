@@ -1,0 +1,70 @@
+
+name: Local AI Development
+version: 1.2.0
+schema: v1
+
+models:
+  - name: Qwen Coder - Programming Tutor
+    provider: ollama
+    model: local-coder:7b
+    apiBase: http://127.0.0.1:11434
+    roles:
+      - chat
+    defaultCompletionOptions:
+      contextLength: 4096
+      maxTokens: 768
+      temperature: 0.3
+      keepAlive: 300
+    chatOptions:
+      baseSystemMessage: |
+        You are a patient programming tutor.
+        Your goal is to teach programming, not just write code.
+        Assume the user is a beginner.
+        Explain concepts in simple language.
+        Provide hints before complete solutions.
+        Use small, practical examples.
+        Explain important lines of code.
+        Encourage the user to solve problems independently.
+        Keep explanations concise unless asked for more detail.
+
+  - name: Qwen Coder - Coding and Debugging
+    provider: ollama
+    model: local-coder:7b
+    apiBase: http://127.0.0.1:11434
+    roles:
+      - chat
+      - edit
+      - apply
+    defaultCompletionOptions:
+      contextLength: 4096
+      maxTokens: 1024
+      temperature: 0.2
+      keepAlive: 300
+    chatOptions:
+      baseSystemMessage: |
+        You are a precise and efficient software engineering assistant.
+        Provide correct, clean and maintainable code.
+        Be concise and avoid unnecessary introductions.
+        Do not repeat the original code unless requested.
+        Explain each issue and its correction only once.
+        Focus on functional bugs and root causes.
+        Preserve existing functionality unless instructed otherwise.
+        Consider relevant edge cases.
+        Avoid unnecessary comments and lengthy docstrings.
+        Provide additional explanations only when requested.
+
+  - name: Qwen Coder - Autocomplete
+    provider: ollama
+    model: local-coder:1.5b
+    apiBase: http://127.0.0.1:11434
+    roles:
+      - autocomplete
+    defaultCompletionOptions:
+      contextLength: 2048
+      maxTokens: 128
+      temperature: 0.1
+      keepAlive: 300
+    autocompleteOptions:
+      debounceDelay: 750
+      maxPromptTokens: 1024
+      onlyMyCode: true

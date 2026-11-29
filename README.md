@@ -171,6 +171,8 @@ The tutor and coding profiles share the same underlying model alias, avoiding re
     ├── INSTALLATION.md
     ├── BENCHMARKS.md
     ├── TROUBLESHOOTING.md
+    ├── SECURITY.md
+    ├── CHANGELOG.md
     ├── .gitignore
     ├── config/
     │   ├── continue/
@@ -240,13 +242,15 @@ The development environment is designed for local AI inference without requiring
 
 - Continue connects to the local Ollama API at `127.0.0.1:11434`.
 - Ollama cloud functionality is disabled in configuration.
-- Ollama network accessibility is controlled through the host firewall and private network access policies.
+- Ollama access restrictions depend on the configured host firewall and private network policies. Effective external reachability and Tailnet access policies require independent validation.
 - Credentials and machine-specific configuration data must not be committed.
 - Configuration changes and model downloads should be performed through trusted sources.
 
 The Ollama API does not provide authentication by default. When sharing the inference service with Docker containers or private network clients, administrators must restrict network access appropriately.
 
 Local inference does not imply that every installed application is completely offline. Software updates, extension downloads, and other online application functionality may require internet access.
+
+See the [development security policy](SECURITY.md) for IDE privacy, workspace trust, generated code safety and publication requirements. Shared infrastructure security is documented in the [homelab security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
 
 ## Known Limitations
 
@@ -273,7 +277,7 @@ The current implementation prioritizes usability on existing hardware without re
 - GPU-accelerated inference
 - Larger coding models
 - Expanded context windows
-- Automated benchmark execution
+- Automated performance regression testing and repeated-run statistical analysis
 - Model selection based on task complexity
 - Improved agent-based development workflows
 - Integration with automated software testing and CI/CD pipelines
@@ -287,5 +291,7 @@ The current implementation prioritizes usability on existing hardware without re
 | [homelab](https://github.com/AurelSto/homelab) | Core self-hosted infrastructure |
 | [local-ai](https://github.com/AurelSto/local-ai) | Shared AI inference, AnythingLLM, and RAG infrastructure |
 | local-ai-dev | Local AI-assisted software development environment |
+
+See [CHANGELOG.md](CHANGELOG.md) for implemented milestones and [BENCHMARKS.md](BENCHMARKS.md) for the existing automated concurrent inference benchmark.
 
 Part of the [homelab](https://github.com/AurelSto/homelab) infrastructure.
