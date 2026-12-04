@@ -1,222 +1,42 @@
 # Changelog
 
-Notable changes to the local AI development environment
-are documented here.
-
-This changelog records implementation milestones and
-significant changes rather than individual commands
-or every documentation revision.
-
-The format follows the principles of
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Implementation milestones follow the principles of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries describe implemented changes and historical observations, not formal releases or publication acceptance.
 
 ## [Unreleased]
 
-The entries below describe implemented changes and
-observed validation results.
-
-Changelog entries do not independently establish
-publication acceptance or constitute a formal
-software release.
-
 ### Added
 
-#### Local AI development environment
-
-- Established a local AI-assisted development environment
-  using native Ollama, Visual Studio Code and Continue.
-- Configured dedicated tutoring, coding and debugging
-  profiles using local inference.
-- Configured a separate lightweight model for inline
-  code autocomplete.
-- Established a Python learning environment with an
-  isolated virtual environment.
-- Verified Python execution and IDE debugging in the
-  reference development environment.
-
-#### Reusable configuration
-
-- Added a reusable Continue configuration template.
-- Added Visual Studio Code settings and a reference
-  extension inventory.
-- Added Ollama Modelfiles for the coding and autocomplete
-  model profiles.
-- Added repository exclusions for local environments,
-  model data, generated results and sensitive files.
-
-#### Automation
-
-- Added a model setup script for preparing the reference
-  Ollama development profiles.
-- Added a Python environment setup script.
-- Added a development environment validation script.
-- Added an automated concurrent inference benchmark
-  for reproducible coding and autocomplete measurements.
-
-The scripts and configuration templates are maintained
-in the `scripts/`, `benchmarks/` and `config/` directories.
-
-#### Documentation
-
-- Added the project overview and architecture documentation.
-- Added detailed installation and configuration procedures.
-- Added benchmark methodology and measured reference results.
-- Added troubleshooting and recovery guidance.
-- Added a development-specific security policy.
-- Added this implementation changelog.
+- Native VS Code and Continue integration with shared Ollama inference, dedicated tutor and coding profiles, and lightweight inline autocomplete.
+- Isolated Python learning environment with execution and breakpoint debugging.
+- Reusable Continue and VS Code configuration, extension inventory, optimized Ollama Modelfiles and repository exclusions.
+- Model setup, Python setup and environment validation scripts, plus an automated concurrent inference benchmark.
+- Architecture, installation, performance, troubleshooting and development security documentation.
+- GitHub issue templates and consolidated test cases and historical executions, retaining failed and partial outcomes alongside successful results.
 
 ### Changed
 
-#### CPU inference optimization
-
-- Separated interactive coding and autocomplete workloads
-  into dedicated model profiles.
-- Tuned model context lengths and CPU thread allocation
-  for the reference CPU-only environment.
-- Configured the shared inference backend to permit
-  two resident models while limiting parallel requests.
-- Tuned autocomplete configuration for interactive use.
-- Preserved the existing AnythingLLM deployment and its
-  shared inference service responsibilities.
-
-The detailed configuration decisions, performance
-trade-offs and measured results are maintained in
-[ARCHITECTURE.md](ARCHITECTURE.md) and
-[BENCHMARKS.md](BENCHMARKS.md).
-
-#### Repository responsibilities
-
-- Defined this repository as the canonical location for
-  AI-assisted software development configuration,
-  development automation and related documentation.
-- Retained shared inference services and RAG infrastructure
-  in [local-ai](https://github.com/AurelSto/local-ai).
-- Assigned general infrastructure security, Git credential
-  management, repository privacy, secret scanning and shared
-  security validation guidance to
-  [homelab](https://github.com/AurelSto/homelab).
-- Refocused the development security policy to reference
-  shared security procedures rather than duplicate them.
+- Optimized coding and autocomplete inference using four and two threads respectively, bounded contexts and tuned completion settings. Shared Ollama permits two resident models and one parallel request per model.
+- Preserved AnythingLLM and shared inference ownership in [local-ai](https://github.com/AurelSto/local-ai); centralized infrastructure and general security guidance in [homelab](https://github.com/AurelSto/homelab).
+- December 2026: upgraded reference hardware from 16 to 32 GB RAM and evaluated coding, context scaling and autocomplete. Increased the shared service default keep-alive from five to thirty minutes; Continue's documented request setting remains 300 seconds.
+- Consolidated documentation to separate current configuration, historical measurements and outstanding verification.
 
 ### Fixed
 
-- Addressed the observed concurrent inference performance
-  bottleneck affecting interactive autocomplete.
-- Reduced contention between the coding and autocomplete
-  workloads through model separation and CPU configuration.
-- Corrected shared security documentation references after
-  relocating general security guides to the infrastructure
-  repository.
-
-Performance improvements are specific to the measured
-reference workloads and hardware. They are not universal
-performance guarantees.
+- Reduced the observed concurrent inference bottleneck through model separation and CPU thread tuning. Results are workload-specific, not universal guarantees.
+- Corrected references to relocated shared security documentation.
 
 ### Security
 
-#### Development environment
+- Configured local inference, reduced telemetry and documented workspace trust, generated code review and sensitive data exclusions.
+- Migrated reference Git credentials from plaintext storage to a protected OS-backed helper; verified inspected desktop and SSH contexts. Adopted privacy-preserving Git identity and scoped secret scanning, retaining private audit and recovery evidence separately.
+- Subsequent infrastructure reviews addressed Tailnet access, external Ollama reachability and Docker isolation with documented limitations and accepted residual risks. See the [shared security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
 
-- Disabled relevant cloud inference functionality in the
-  reference configuration.
-- Applied IDE and Continue privacy settings to reduce
-  unnecessary telemetry and external AI dependencies.
-- Retained workspace trust protections and documented
-  installation-specific trust considerations.
-- Documented safe handling of AI-generated code, commands,
-  dependencies and development configuration.
-- Documented restrictions on sensitive prompts, credentials,
-  diagnostic output and private development data.
+### Validation and outstanding work
 
-These configuration controls do not establish complete
-offline operation or independent network isolation.
+Historical checks covered API and IDE integration, configuration exports, Python debugging, manual and automated benchmarks, shell syntax, repository exclusions and publication review. The environment validator reported a workspace trust warning. Post-upgrade evaluation retained functional and performance shortfalls; see [BENCHMARKS.md](BENCHMARKS.md).
 
-#### Shared security integration
+Outstanding work includes reboot credential persistence, additional credential recovery checks, clean installation, ShellCheck, automated configuration checks, pre-commit and CI secret scanning, repeated statistical benchmarks and runtime privacy verification. Concurrent AnythingLLM and IDE inference remains unbenchmarked.
 
-- Adopted the shared infrastructure security framework for
-  Git authentication, identity privacy and secret scanning.
-- Completed the reference migration from persistent
-  plaintext Git credential storage to a protected
-  operating-system-backed credential helper.
-- Verified credential retrieval in the inspected desktop
-  and SSH contexts.
-- Applied a privacy-preserving identity for future
-  public Git commits.
-- Reviewed reachable Git history and selected working files
-  within the documented security audit scope.
-- Preserved private audit and recovery evidence outside
-  the public repository.
+Each publication candidate requires fresh scoped review and secret scanning. Historical validation does not establish complete offline operation or exhaustive security assurance.
 
-The shared procedures and their limitations are maintained
-in the infrastructure repository:
-
-- [Infrastructure Security Policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md)
-- [Git Credential Management](https://github.com/AurelSto/homelab/blob/main/docs/security/git-credential-management.md)
-- [Git Privacy](https://github.com/AurelSto/homelab/blob/main/docs/security/git-privacy.md)
-- [Secret Scanning](https://github.com/AurelSto/homelab/blob/main/docs/security/secret-scanning.md)
-- [Security Validation](https://github.com/AurelSto/homelab/blob/main/docs/security/security-validation.md)
-
-Historical security review does not replace fresh
-validation of the current publication candidate.
-
-### Validation
-
-- Verified the reference local inference API and model
-  profile configuration.
-- Verified the development configuration exports and
-  reference extension inventory.
-- Completed manual and automated concurrent inference
-  measurements.
-- Verified benchmark response artifacts and documented
-  measurement methodology.
-- Completed shell syntax checks for the supplied scripts.
-- Executed the development environment validator with
-  a documented workspace trust configuration warning.
-- Verified repository exclusion rules using representative
-  allowed and excluded paths.
-- Completed the private security audit with documented
-  limitations and accepted residual risk.
-- Verified shared security documentation fingerprints
-  and local documentation link destinations.
-- Verified preservation of existing repository state
-  during the security documentation adaptation.
-
-Validation results describe the inspected reference
-environment at the time of testing.
-
-### Known limitations
-
-The following verification and improvement activities
-remain outstanding:
-
-- Independent external inference endpoint reachability
-  testing.
-- Private network access policy and container isolation
-  validation.
-- Post-reboot credential retrieval verification.
-- Additional credential lifecycle and recovery testing.
-- Independent clean installation testing.
-- Static shell script analysis with ShellCheck.
-- Additional automated configuration and script checks.
-- Pre-commit and continuous integration secret scanning.
-- Repeated benchmark runs with statistical summaries.
-- Further runtime privacy and extension communication
-  verification.
-
-Each publication candidate requires fresh secret scanning
-and repository acceptance before publication. Remote
-publication and cross-repository integration must be
-verified after publishing.
-
-See [SECURITY.md](SECURITY.md) for the development-specific
-security requirements and limitations.
-
-## Related documentation
-
-| Document | Purpose |
-|---|---|
-| [README.md](README.md) | Project overview |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture and design decisions |
-| [INSTALLATION.md](INSTALLATION.md) | Setup and validation procedures |
-| [BENCHMARKS.md](BENCHMARKS.md) | Performance methodology and results |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Diagnostics and recovery |
-| [SECURITY.md](SECURITY.md) | Development security policy |
+See [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md), [INSTALLATION.md](INSTALLATION.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and [SECURITY.md](SECURITY.md).

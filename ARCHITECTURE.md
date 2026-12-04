@@ -1,744 +1,129 @@
 # Architecture Overview
 
-## 1. Architectural Principles
+The development layer extends the existing [local-ai](https://github.com/AurelSto/local-ai) infrastructure with native VS Code, Continue and Python tooling. It prioritizes local inference, shared infrastructure, workload-specific models, resource-aware execution and reproducible configuration without deploying another inference backend.
 
-The local AI development environment extends the existing [local-ai](https://github.com/AurelSto/local-ai) infrastructure with a dedicated software development layer.
-
-The architecture follows six primary principles:
-
-- Shared infrastructure instead of redundant service deployments.
-- Local inference without external AI inference dependencies.
-- Resource-aware execution on CPU-bound hardware.
-- Workload-specific model selection.
-- Separation of infrastructure and development configuration.
-- Reproducible configuration with minimal host dependencies.
-
-The development environment integrates directly with the existing native Ollama service while preserving the existing Docker-based homelab infrastructure.
-
----
-
-## 2. System Topology
+## 1. System topology
 
 ```mermaid
 flowchart TB
-    USER["Developer"]
-
-    subgraph HOST["Linux Host - Ubuntu 26.04.1 LTS"]
-        subgraph DEV["Development Environment"]
-            VSCODE["Visual Studio Code"]
-            CONTINUE["Continue Extension"]
-            TUTOR["Programming Tutor"]
-            CODER["Coding and Debugging"]
-            AUTO["Inline Autocomplete"]
-
-            VSCODE --> CONTINUE
-            CONTINUE --> TUTOR
-            CONTINUE --> CODER
-            CONTINUE --> AUTO
+    subgraph Host[Ubuntu Linux host]
+        IDE[VS Code] --> C[Continue]
+        IDE --> P[Python virtual environment / Pylance / debugpy / Git]
+        C --> T[Tutor and coding profiles]
+        C --> A[Autocomplete profile]
+        T -->|Local HTTP API| O[Native Ollama systemd service]
+        A -->|Local HTTP API| O
+        O --> M7[local-coder:7b]
+        O --> M15[local-coder:1.5b]
+        O --> G[qwen2.5:7b]
+        subgraph Docker[Existing Docker infrastructure]
+            L[AnythingLLM] <--> R[Retrieval and embeddings]
+            S[Other homelab services]
         end
-
-        subgraph RUNTIME["Python Development"]
-            PYTHON["Python 3.14"]
-            VENV["Virtual Environment"]
-            PYLANCE["Pylance"]
-            DEBUGPY["debugpy"]
-            GIT["Git"]
-
-            PYTHON --> VENV
-        end
-
-        subgraph INFERENCE["Shared Inference Layer"]
-            OLLAMA["Ollama - Native systemd Service"]
-            M7B["local-coder:7b"]
-            M15B["local-coder:1.5b"]
-            GENERAL["qwen2.5:7b"]
-
-            OLLAMA --> M7B
-            OLLAMA --> M15B
-            OLLAMA --> GENERAL
-        end
-
-        subgraph DOCKER["Existing Docker Infrastructure"]
-            ANYTHING["AnythingLLM"]
-            RAG["Document Retrieval and Embeddings"]
-            SERVICES["Other Homelab Services"]
-
-            ANYTHING <--> RAG
-        end
-
-        TUTOR -->|"Local HTTP API"| OLLAMA
-        CODER -->|"Local HTTP API"| OLLAMA
-        AUTO -->|"Local HTTP API"| OLLAMA
-
-        ANYTHING -->|"Docker Host Gateway"| OLLAMA
-
-        VSCODE --> VENV
-        VSCODE --> PYLANCE
-        VSCODE --> DEBUGPY
-        VSCODE --> GIT
+        L -->|Docker host gateway| O
     end
-
-    USER --> VSCODE
-    USER --> ANYTHING
-
-    classDef dev fill:#2563eb,stroke:#1d4ed8,color:#fff
-    classDef inference fill:#059669,stroke:#047857,color:#fff
-    classDef docker fill:#7c3aed,stroke:#6d28d9,color:#fff
-    classDef runtime fill:#d97706,stroke:#b45309,color:#fff
-
-    class VSCODE,CONTINUE,TUTOR,CODER,AUTO dev
-    class OLLAMA,M7B,M15B,GENERAL inference
-    class ANYTHING,RAG,SERVICES docker
-    class PYTHON,VENV,PYLANCE,DEBUGPY,GIT runtime
 ```
 
-### Deployment Boundaries
+VS Code and its extension host access local files and processes. Ollama provides the shared HTTP API on TCP 11434. AnythingLLM retains its existing container, persistent storage and general-purpose model. Other homelab services remain independently deployed.
 
-| Component | Deployment Boundary | Communication |
-|---|---|---|
-| VS Code | Native host application | Local filesystem and processes |
-| Continue | VS Code extension host | Local HTTP API |
-| Ollama | Native systemd service | TCP port 11434 |
-| Python | Native runtime and virtual environment | Local process execution |
-| AnythingLLM | Docker container | Docker host gateway |
-| Existing homelab services | Docker containers | Existing container networks |
+## 2. Models and request workflows
 
-No additional Docker container or inference backend is required for the development environment.
-
----
-
-## 3. Inference Architecture
-
-### 3.1 Logical Model Separation
-
-The development environment provides three AI profiles backed by two optimized Ollama model aliases.
-
-```mermaid
-flowchart LR
-    subgraph Profiles["Continue Profiles"]
-        T["Programming Tutor"]
-        C["Coding and Debugging"]
-        A["Autocomplete"]
-    end
-
-    subgraph Models["Optimized Model Aliases"]
-        B7["local-coder:7b"]
-        B15["local-coder:1.5b"]
-    end
-
-    subgraph Base["Original Model Weights"]
-        Q7["qwen2.5-coder:7b"]
-        Q15["qwen2.5-coder:1.5b"]
-    end
-
-    T --> B7
-    C --> B7
-    A --> B15
-
-    B7 --> Q7
-    B15 --> Q15
-```
-
-The tutor and coding profiles differ in system instructions, generation settings, and supported IDE roles.
-
-Both profiles reference the same Ollama model alias. Switching between them does not inherently require loading a separate set of model weights.
-
-### 3.2 Model Configuration
-
-| Parameter | Programming Tutor | Coding and Debugging | Autocomplete |
+| Parameter | Tutor | Coding | Autocomplete |
 |---|---|---|---|
-| Model alias | `local-coder:7b` | `local-coder:7b` | `local-coder:1.5b` |
-| Provider | Ollama | Ollama | Ollama |
-| Context length | 4096 | 4096 | 2048 |
-| Maximum output tokens | 768 | 1024 | 128 |
+| Alias | `local-coder:7b` | `local-coder:7b` | `local-coder:1.5b` |
+| Context | 4096 | 4096 | 2048 |
+| Output limit | 768 | 1024 | 128 |
 | Temperature | 0.3 | 0.2 | 0.1 |
-| Keep-alive | 300 s | 300 s | 300 s |
-| CPU inference threads | 4 | 4 | 2 |
+| Inference threads | 4 | 4 | 2 |
+| Continue keep-alive (s) | 300 | 300 | 300 |
 | Roles | Chat | Chat, edit, apply | Autocomplete |
 
-The larger model prioritizes instruction following and code reasoning. The smaller model prioritizes low-latency fill-in-the-middle code completion.
+Tutor and coding profiles share one model but use different instructions and generation settings. The smaller model handles latency-sensitive fill-in-the-middle completion. Persistent model parameters are defined in `config/ollama/Modelfile.coder-7b` and `config/ollama/Modelfile.coder-1.5b`, extending the corresponding Qwen2.5-Coder base models. Aliases reuse weight blobs rather than duplicating the underlying weights.
 
-### 3.3 Model Storage
+Chat requests include profile instructions and selected source context; generated tokens stream back into the IDE. Suggested edits are reviewed before application. Autocomplete prepares surrounding code after a 750 ms debounce, with a 1024-token prompt budget. Suggestions appear as ghost text and can be accepted with Tab. Continued typing can update or cancel requests.
 
-Custom Modelfiles extend the original downloaded models with persistent inference parameters.
-
-**Coding model:**
-
-```dockerfile
-FROM qwen2.5-coder:7b
-
-PARAMETER num_thread 4
-PARAMETER num_ctx 4096
-```
-
-**Autocomplete model:**
-
-```dockerfile
-FROM qwen2.5-coder:1.5b
-
-PARAMETER num_thread 2
-PARAMETER num_ctx 2048
-```
-
-Ollama stores model content using reusable blobs. Creating aliases with modified inference parameters does not require duplicating the underlying model weights.
-
----
-
-## 4. CPU Resource Architecture
-
-### 4.1 Hardware Constraints
-
-The reference deployment uses an Intel Core i5-9500 processor with six physical cores and six logical CPUs.
-
-No dedicated GPU is used for inference. Model execution therefore depends on CPU throughput, memory bandwidth, available RAM, and operating system scheduling.
-
-### 4.2 Initial Thread Allocation
-
-During the initial concurrent inference test, both models independently allocated six inference threads.
+Different models can handle overlapping requests. The following diagram describes the logical workflow, not guaranteed scheduling or latency.
 
 ```mermaid
-flowchart TB
-    subgraph Models["Default Inference Configuration"]
-        CODER["7B Coding Model"]
-        AUTO["1.5B Autocomplete Model"]
+sequenceDiagram
+    participant C as Continue
+    participant O as Ollama
+    participant B as 7B / 4 threads
+    participant A as 1.5B / 2 threads
+    C->>O: Chat request
+    O->>B: Generate
+    par Coding
+        B-->>O: Response tokens
+        O-->>C: Stream response
+    and Autocomplete
+        C->>O: Completion request
+        O->>A: Complete code
+        A-->>O: Suggestion
+        O-->>C: Ghost text content
     end
-
-    CODER -->|"6 inference threads"| SCHED
-    AUTO -->|"6 inference threads"| SCHED
-
-    SCHED["Linux CPU Scheduler"]
-
-    SCHED --> CPU["6 Physical Cores / 6 Logical CPUs"]
-    CPU --> RESULT["12 inference threads competing for 6 CPUs"]
-
-    style RESULT fill:#dc2626,stroke:#b91c1c,color:#fff
 ```
 
-This configuration resulted in substantial CPU thread contention and unacceptable autocomplete latency during overlapping requests.
+## 3. CPU and memory architecture
 
-### 4.3 Optimized Thread Allocation
+The reference host uses an Intel Core i5-9500 with six physical cores and six logical CPUs, CPU-only inference and 4 GiB swap. Installed RAM increased from 16 GB (14.53 GiB usable) to 32 GB (approximately 30.25 GiB usable) in December 2026.
 
-The optimized configuration assigns different inference thread counts according to workload requirements.
+The original 6+6 inference thread allocation oversubscribed the CPU. Reducing this to 4+2 improved historical concurrent autocomplete API latency from 46.68 to 2.12 seconds and coding throughput from 3.35 to 6.19 tokens/s. This is model-specific thread tuning, not CPU affinity, isolation, exclusive core allocation or a container quota. Additional runtime threads and background processes remain scheduled by Linux.
 
-```mermaid
-flowchart TB
-    subgraph Models["Optimized Inference Configuration"]
-        CODER["7B Coding Model"]
-        AUTO["1.5B Autocomplete Model"]
-    end
-
-    CODER -->|"4 inference threads"| SCHED
-    AUTO -->|"2 inference threads"| SCHED
-
-    SCHED["Linux CPU Scheduler"]
-
-    SCHED --> CPU["6 Physical Cores / 6 Logical CPUs"]
-    CPU --> RESULT["6 primary inference threads across both workloads"]
-
-    style RESULT fill:#059669,stroke:#047857,color:#fff
-```
-
-The allocation is implemented through model-specific `num_thread` parameters.
-
-It does not use CPU affinity, CPU isolation, exclusive core reservations, or container CPU quotas. Linux remains responsible for scheduling inference workers alongside desktop applications, background processes, and Docker services.
-
-Additional runtime and operating system threads may still exist beyond the configured inference thread counts.
-
-### 4.4 Measured Impact
-
-| Metric | Default 6+6 | Optimized 4+2 |
-|---|---:|---:|
-| Concurrent autocomplete request duration | 46.68 s | 2.12 s |
-| Coding request duration | 93.48 s | 54.31 s |
-| Coding generation speed | 3.35 t/s | 6.19 t/s |
-| Autocomplete generation speed | 0.44 t/s | 11.79 t/s |
-
-The optimized allocation substantially improved concurrent inference in the measured test scenario.
-
-These results represent individual benchmark runs. Different processors and competing workloads may require different thread allocations.
-
-For test methodology and additional measurements, see [Performance Benchmarks](BENCHMARKS.md).
-
----
-
-## 5. Memory Architecture
-
-### 5.1 Reference Memory Budget
-
-| Resource | Capacity |
+| Resource observation | Value |
 |---|---:|
-| Installed RAM | 16 GB |
-| Usable system RAM | 14.53 GiB |
-| Swap | 4 GiB |
-| Loaded coding model reported size | 5.1 GB |
-| Loaded autocomplete model reported size | 1.1 GB |
-| Combined reported model size | Approximately 6.2 GB |
+| Loaded 7B model | 5.1 GB |
+| Loaded 1.5B model | 1.1 GB |
+| Historical idle available RAM | 9.2 GiB |
+| Historical dual-model available RAM | 3.7 GiB |
+| Historical post-IDE workload available RAM | 2.9 GiB |
+| Post-upgrade concurrent API available RAM | 20 GiB |
+| Post-upgrade concurrent API swap allocation | 0 GiB |
 
-The reported model sizes are taken from Ollama runtime observations. They should not be interpreted as exact total system memory consumption.
+Reported model sizes exclude other system memory requirements. The RAM upgrade improved observed headroom, but differing workloads prevent attributing throughput changes to RAM alone. Quantized models, bounded contexts, shared weights and automatic unloading limit resource demand. Swap remains enabled with swappiness 60; allocated swap alone does not demonstrate active contention. Larger contexts fit in memory but long-input correctness and latency remain limiting factors. Retain the 4096/2048 defaults. See [benchmarks](BENCHMARKS.md) for measurements and acceptance criteria.
 
-Actual memory requirements also include application processes, inference buffers, context allocation, operating system caches, and existing Docker workloads.
+## 4. Shared service and model lifecycle
 
-### 5.2 Memory Validation
+The service configuration is owned by [local-ai](https://github.com/AurelSto/local-ai), not automatically overwritten by this repository.
 
-```mermaid
-flowchart LR
-    IDLE["Idle Environment - 9.2 GiB Available"]
-    DUAL["Both Models Resident - 3.7 GiB Available"]
-    CONCURRENT["After Concurrent IDE Inference - 2.9 GiB Available"]
-
-    IDLE -->|"Load optimized models"| DUAL
-    DUAL -->|"Execute overlapping IDE requests"| CONCURRENT
-```
-
-The system maintained usable memory headroom during the tested development workloads.
-
-Swap allocation was present, but sampled system metrics did not indicate sustained swap activity or significant memory pressure during the optimized concurrent inference benchmark.
-
-Existing Docker services remained running throughout validation.
-
-### 5.3 Memory Management Strategy
-
-The architecture relies on:
-
-- Quantized model weights.
-- Bounded context windows.
-- Reuse of the same model between tutor and coding profiles.
-- A maximum of two simultaneously loaded models.
-- Automatic model unloading after inactivity.
-- Existing Linux memory management.
-
-No manual filesystem cache clearing, swap disabling, Docker service shutdown, or custom memory limits were required.
-
----
-
-## 6. Ollama Service Configuration
-
-The shared Ollama service is managed by systemd.
-
-The following service environment configuration was used during development environment validation:
-
-```ini
-[Service]
-Environment="OLLAMA_HOST=0.0.0.0"
-Environment="OLLAMA_CONTEXT_LENGTH=4096"
-Environment="OLLAMA_MAX_LOADED_MODELS=2"
-Environment="OLLAMA_NUM_PARALLEL=1"
-Environment="OLLAMA_KEEP_ALIVE=5m"
-Environment="OLLAMA_NO_CLOUD=true"
-```
-
-| Parameter | Purpose |
+| Setting | Current reference value |
 |---|---|
-| `OLLAMA_HOST` | Supports host and permitted container clients |
-| `OLLAMA_CONTEXT_LENGTH` | Default context allocation |
-| `OLLAMA_MAX_LOADED_MODELS` | Limits simultaneous model residency |
-| `OLLAMA_NUM_PARALLEL` | Limits parallel requests per model |
-| `OLLAMA_KEEP_ALIVE` | Defines the default model idle lifetime |
-| `OLLAMA_NO_CLOUD` | Disables Ollama cloud functionality |
+| `OLLAMA_HOST` | `0.0.0.0` |
+| `OLLAMA_CONTEXT_LENGTH` | `4096` |
+| `OLLAMA_MAX_LOADED_MODELS` | `2` |
+| `OLLAMA_NUM_PARALLEL` | `1` |
+| `OLLAMA_KEEP_ALIVE` | `30m` |
+| `OLLAMA_NO_CLOUD` | `true` |
 
-The service configuration belongs to the shared AI infrastructure layer. This repository documents the required integration settings but does not independently deploy or automatically overwrite the existing service.
+The default service keep-alive changed from five to thirty minutes on December 3. A local API smoke request confirmed successful inference and scheduled expiry; actual unloading was not observed. Continue's documented 300-second request-level setting can override the service default. Requests load models as needed, extend residency and may trigger eviction when another model requires resources. Two loaded models is an upper limit, not a residency guarantee.
 
-### 6.1 Model Lifecycle
+AnythingLLM uses `qwen2.5:7b`, a 4096-token configured limit and historically six observed inference threads. Simultaneous AnythingLLM and IDE inference is unvalidated and may cause CPU contention or eviction. Historical standalone functionality was accepted; December inspection confirmed configuration and health, not renewed application-level inference.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Unloaded
+## 5. Development workspace and ownership
 
-    Unloaded --> Loading: Incoming model request
-    Loading --> Resident: Model initialization completed
-    Resident --> Inference: Request accepted
-    Inference --> Resident: Response completed
-    Resident --> Unloading: Idle timeout or scheduler eviction
-    Unloading --> Unloaded
-```
+Python projects use independent virtual environments. VS Code selects the workspace `.venv` interpreter for execution and debugging, with Pylance for analysis and debugpy for breakpoints. The separate learning repository contains `lessons/`, `exercises/`, `projects/` and `notes/`; virtual environments and generated files are excluded from Git.
 
-Continue requests use a five-minute keep-alive value.
-
-Active requests and subsequent model usage can extend residency. The Ollama scheduler may unload models earlier when another requested model requires resources.
-
-The configured maximum of two loaded models is an upper limit, not a guarantee that two models can always remain resident.
-
----
-
-## 7. AI Request Workflows
-
-### 7.1 Programming Tutor and Coding Assistant
-
-```mermaid
-sequenceDiagram
-    actor Developer
-    participant IDE as VS Code
-    participant Continue
-    participant Ollama
-    participant Model as local-coder:7b
-
-    Developer->>IDE: Submit question or coding task
-    IDE->>Continue: Forward request
-    Continue->>Continue: Prepare instructions and selected context
-    Continue->>Ollama: Local chat request
-    Ollama->>Model: Load if required
-    Ollama->>Model: Execute inference
-
-    loop Response generation
-        Model-->>Ollama: Generated tokens
-        Ollama-->>Continue: Stream response
-        Continue-->>IDE: Display response
-    end
-
-    IDE-->>Developer: Explanation or suggested code
-```
-
-The selected profile determines the instruction style and supported development operations.
-
-Relevant files or selected code can be included as request context.
-
-### 7.2 Inline Autocomplete
-
-```mermaid
-sequenceDiagram
-    actor Developer
-    participant IDE as VS Code
-    participant Continue
-    participant Ollama
-    participant Model as local-coder:1.5b
-
-    Developer->>IDE: Type source code
-    IDE->>Continue: Editor change event
-    Continue->>Continue: Debounce - 750 ms
-    Continue->>Continue: Prepare surrounding code context
-    Continue->>Ollama: Completion request
-    Ollama->>Model: Execute inference
-    Model-->>Ollama: Suggested completion
-    Ollama-->>Continue: Generated response
-    Continue-->>IDE: Display ghost text
-
-    alt Suggestion accepted
-        Developer->>IDE: Press Tab
-        IDE->>IDE: Insert suggested code
-    else Typing continues or suggestion rejected
-        IDE->>Continue: Update or cancel request
-    end
-```
-
-Autocomplete uses a smaller context window and shorter maximum output length to minimize interaction latency.
-
-The debounce interval reduces unnecessary requests during continuous typing.
-
-### 7.3 Concurrent Inference
-
-```mermaid
-sequenceDiagram
-    actor Developer
-    participant Continue
-    participant Ollama
-    participant Coding as 7B Model - 4 Threads
-    participant Auto as 1.5B Model - 2 Threads
-
-    Developer->>Continue: Submit tutor or coding request
-    Continue->>Ollama: Chat request
-    Ollama->>Coding: Start generation
-
-    par Coding inference
-        Coding-->>Ollama: Generate response tokens
-        Ollama-->>Continue: Stream chat response
-    and Autocomplete inference
-        Developer->>Continue: Continue typing code
-        Continue->>Ollama: Completion request
-        Ollama->>Auto: Generate completion
-        Auto-->>Ollama: Suggested code
-        Ollama-->>Continue: Return completion
-        Continue-->>Developer: Display inline suggestion
-    end
-```
-
-Different models can process overlapping inference workloads while maintaining separate worker configurations.
-
-This behavior was validated through direct Ollama API benchmarks and actual VS Code interactions.
-
----
-
-## 8. Python Development Architecture
-
-```mermaid
-flowchart TB
-    USER["Developer"]
-    IDE["Visual Studio Code"]
-
-    USER --> IDE
-
-    subgraph TOOLING["Development Tooling"]
-        CONTINUE["Continue AI Assistance"]
-        PYLANCE["Pylance - Static Analysis"]
-        DEBUGGER["debugpy - Debugging"]
-        GIT["Git - Version Control"]
-    end
-
-    subgraph WORKSPACE["Python Learning Workspace"]
-        LESSONS["lessons/"]
-        EXERCISES["exercises/"]
-        PROJECTS["projects/"]
-        NOTES["notes/"]
-        VENV[".venv/"]
-    end
-
-    IDE --> CONTINUE
-    IDE --> PYLANCE
-    IDE --> DEBUGGER
-    IDE --> GIT
-
-    CONTINUE <-->|"Selected source context"| WORKSPACE
-    PYLANCE --> WORKSPACE
-    DEBUGGER --> VENV
-    VENV --> LESSONS
-    VENV --> EXERCISES
-    VENV --> PROJECTS
-    GIT --> WORKSPACE
-```
-
-### 8.1 Environment Isolation
-
-Each Python project can maintain an independent virtual environment.
-
-The learning workspace uses a dedicated `.venv` directory, keeping project dependencies separate from system-managed Python packages.
-
-VS Code uses the virtual environment interpreter for code execution and debugging.
-
-### 8.2 Source Control
-
-The development infrastructure repository and personal learning workspace are separate Git repositories.
-
-The infrastructure repository contains reusable setup instructions, configuration templates, scripts, and benchmark documentation.
-
-The learning workspace contains programming examples, exercises, and personal projects. Virtual environments and generated files are excluded from source control.
-
----
-
-## 9. Existing Infrastructure Integration
-
-### 9.1 Shared Backend
-
-AnythingLLM continues to use the existing general-purpose `qwen2.5:7b` model.
-
-The development environment adds two optimized coding aliases without replacing the original models or introducing additional inference services.
-
-| Client | Model | Inference Threads | Context |
-|---|---|---:|---:|
-| Continue Tutor | `local-coder:7b` | 4 | 4096 |
-| Continue Coding | `local-coder:7b` | 4 | 4096 |
-| Continue Autocomplete | `local-coder:1.5b` | 2 | 2048 |
-| AnythingLLM | `qwen2.5:7b` | 6 observed | 4096 |
-
-### 9.2 Infrastructure Compatibility
-
-The following components remained operational during development environment validation:
-
-- Existing native Ollama installation.
-- AnythingLLM and its existing persistent storage.
-- Existing Docker networks.
-- Existing document management services.
-- Existing photo management services.
-- Existing monitoring services.
-- Existing host firewall configuration.
-
-AnythingLLM was independently validated after completing the IDE integration.
-
-Simultaneous inference across AnythingLLM and Continue was not benchmarked. Such workloads may introduce additional CPU contention or model eviction.
-
-### 9.3 Repository Responsibilities
-
-```mermaid
-flowchart TB
-    HOMELAB["homelab - Core Infrastructure"]
-
-    HOMELAB --> AI["local-ai"]
-    AI --> DEV["local-ai-dev"]
-
-    AI --> BACKEND["Shared Ollama Service and AnythingLLM"]
-    DEV --> IDE["IDE Configuration and Coding Models"]
-    DEV --> BENCHMARKS["Development Performance Benchmarks"]
-    DEV --> PYTHON["Python Environment Templates"]
-
-    IDE -->|"Uses shared backend"| BACKEND
-```
-
-The repository relationship represents architectural dependencies rather than Git submodules or mandatory repository nesting.
-
-- `homelab` owns host infrastructure, networking, container operations and shared security guidance.
-- `local-ai` owns the shared Ollama service, AnythingLLM and RAG deployment documentation.
-- `local-ai-dev` owns IDE integration, coding models, development workflows, development-specific security and performance validation.
-
-General Git credential management, identity privacy, secret scanning and shared security validation are maintained in the homelab repository.
-
----
-
-## 10. Network Architecture and Security
-
-```mermaid
-flowchart LR
-    subgraph Host["Linux Host"]
-        CONTINUE["Continue"]
-        OLLAMA["Ollama API - TCP 11434"]
-        FIREWALL["Host Firewall"]
-
-        CONTINUE -->|"127.0.0.1:11434"| OLLAMA
-        FIREWALL --> OLLAMA
-    end
-
-    subgraph Docker["Docker Network"]
-        ANYTHING["AnythingLLM"]
-    end
-
-    ANYTHING -->|"host.docker.internal:11434"| FIREWALL
-
-    PRIVATE["Private Network Clients"] -->|"Policy Controlled Access"| FIREWALL
-    EXTERNAL["Other External Clients"] -.->|"Denied Unless Explicitly Permitted"| FIREWALL
-```
-
-The diagram represents the intended network access policy, not an independently verified external reachability test.
-
-### 10.1 Local Development Access
-
-Continue communicates with Ollama through:
-
-```text
-http://127.0.0.1:11434
-```
-
-The development workflow does not require exposing the inference API to the local network or public internet.
-
-### 10.2 Container Access
-
-AnythingLLM communicates with the shared host service through:
-
-```text
-http://host.docker.internal:11434
-```
-
-The reference deployment uses the Docker host gateway mapping and an explicit UFW allowance for the AnythingLLM subnet to reach port `11434`. The host also has a general allowance for `tailscale0`.
-
-### 10.3 Security Boundaries
-
-Ollama is intentionally bound to all host interfaces to support the existing shared infrastructure.
-
-Because the API does not provide authentication by default, access must be controlled through network policies, firewall rules, or an appropriately authenticated proxy.
-
-Binding to all interfaces must not be interpreted as authorization for unrestricted external access.
-
-Private network access was permitted at the host firewall level in the reference deployment. External reachability, effective Tailnet ACLs or grants, Docker isolation, reverse proxies and tunnel configurations require separate security validation.
-
-See the [shared AI architecture](https://github.com/AurelSto/local-ai/blob/main/ARCHITECTURE.md) and [infrastructure security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
-
-Machine-specific addresses, credentials, host identifiers, and private network configurations are excluded from this repository.
-
----
-
-## 11. Privacy and Telemetry
-
-The development environment is designed to process AI inference requests locally.
-
-The reference configuration disables:
-
-- Ollama cloud functionality.
-- Continue anonymous telemetry.
-- VS Code telemetry.
-- VS Code built-in AI functionality.
-
-The Continue profiles use a localhost Ollama endpoint.
-
-This configuration reduces dependency on external AI services but does not constitute a complete offline or privacy audit of every installed application and extension.
-
-Software updates, extension downloads, version control operations, and other application features may still access external services.
-
----
-
-## 12. Operational Validation
-
-| Validation Area | Status |
+| Repository | Responsibility |
 |---|---|
-| Native Ollama service | Validated |
-| Continue programming tutor | Validated |
-| Continue coding and debugging | Validated |
-| Inline code editing | Validated |
-| Applying suggested code changes | Validated |
-| Inline autocomplete | Validated |
-| Dual-model residency | Validated |
-| Concurrent direct API inference | Validated |
-| Concurrent IDE inference | Validated |
-| Python virtual environment | Validated |
-| Python script execution | Validated |
-| Breakpoint debugging | Validated |
-| Local Git repository | Validated |
-| Existing Docker service operation | Observed operational |
-| Standalone AnythingLLM inference | Validated |
-| Host and container API connectivity | Validated |
-| Concurrent AnythingLLM and IDE inference | Not benchmarked |
-| Agent and Plan workflows | Not validated |
-| Full external network exposure | Not independently audited |
-| Long-duration workload stability | Not benchmarked |
-| Reference Git credential storage | Validated with limitations |
-| Reboot credential persistence | Deferred |
-| Complete clean installation | Not independently reproduced |
+| [homelab](https://github.com/AurelSto/homelab) | Hardware, OS, networking, Docker, backups, shared security and Git credential guidance |
+| [local-ai](https://github.com/AurelSto/local-ai) | Ollama service, general models, AnythingLLM and retrieval infrastructure |
+| local-ai-dev | IDE integration, coding aliases, Python setup, development security and benchmarks |
 
-Validation results describe the reference environment at the time of testing. They are not guarantees for future installations or software versions. The Git credential checks do not establish isolation between processes running under the same user account.
+These are architectural dependencies, not Git submodules or mandatory repository nesting.
 
-See [Security Validation](https://github.com/AurelSto/homelab/blob/main/docs/security/security-validation.md) for shared validation coverage and limitations.
+## 6. Network and privacy boundaries
 
----
+Continue uses `http://127.0.0.1:11434`; AnythingLLM uses `http://host.docker.internal:11434`. The shared service listens on all interfaces and has no default API authentication. UFW permits the required Docker subnet and has a general `tailscale0` allowance. The restricted Tailnet policy does not grant direct remote Ollama access. Historical denied Tailnet and external IPv4 probes timed out; this is not exhaustive exposure or Docker isolation validation.
 
-## 13. Architectural Trade-offs
+Ollama cloud functionality, Continue anonymous telemetry, VS Code telemetry and built-in AI features are disabled in the reference configuration. Local inference does not imply a fully offline environment: updates, extensions and Git operations can access external services. Machine-specific addresses and credentials are excluded from public documentation.
 
-| Decision | Benefit | Trade-off |
-|---|---|---|
-| CPU-only inference | No additional hardware investment | Lower generation throughput |
-| Shared Ollama service | Reduced infrastructure duplication | Shared resource contention |
-| Two-model architecture | Responsive autocomplete alongside coding | Additional memory consumption |
-| 4+2 thread allocation | Improved concurrent inference | Hardware-specific tuning |
-| Bounded context windows | Predictable memory requirements | Limited large-codebase context |
-| Five-minute keep-alive | Automatic memory reclamation | Cold-start delay after inactivity |
-| Native IDE installation | Direct host development integration | Less deployment isolation |
-| Separate repositories | Clear ownership and maintainability | Cross-repository documentation dependencies |
+See [development security](SECURITY.md), [shared AI architecture](https://github.com/AurelSto/local-ai/blob/main/ARCHITECTURE.md) and [infrastructure security](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
 
----
+## 7. Validation and evolution
 
-## 14. Future Architectural Evolution
+Historical validation covered tutor, coding, edit/apply, autocomplete, overlapping API and IDE requests, Python execution/debugging, Git and standalone AnythingLLM. Container status was observed, not exhaustively functionally tested. December API results include partial functional outcomes and a missed concurrent autocomplete throughput target; no new IDE validation was performed. Agent/Plan workflows, clean installation, long-duration inference, reboot credential persistence and comprehensive exposure testing remain unvalidated or deferred. Shared credential checks do not prove same-user process isolation.
 
-The current architecture can evolve without replacing the development tooling.
+The architecture trades CPU-only throughput and shared resource contention for simplicity, and bounded contexts for predictable resource usage. Longer residency reduces potential cold starts at the cost of retained memory. Native IDE tooling provides direct host integration with less isolation than a separate environment.
 
-```mermaid
-flowchart LR
-    CURRENT["CPU-Only Local Inference"]
-    GPU["GPU-Accelerated Inference"]
-    MODELS["Larger Coding Models"]
-    CONTEXT["Expanded Context Windows"]
-    AGENT["Validated Agent Workflows"]
+Future options include compatible GPU acceleration, larger models, hardware-specific tuning, repeated performance regression measurements, selective repository context, validated agent workflows and automated testing pipelines. None is a prerequisite for the historical accepted workflow.
 
-    CURRENT --> GPU
-    GPU --> MODELS
-    MODELS --> CONTEXT
-    CONTEXT --> AGENT
-```
-
-Potential improvements include:
-
-- GPU acceleration through a compatible inference backend.
-- Hardware-specific model and thread configurations.
-- Automated performance regression benchmarks and repeated-run statistical analysis, building on the existing concurrent inference benchmark.
-- Larger context windows where memory capacity permits.
-- Improved repository-aware AI assistance.
-- Validated tool-calling and agent workflows.
-- Integration with automated software testing pipelines.
-
-The existing Continue-to-Ollama interface provides a stable architectural boundary for future infrastructure changes, subject to compatibility with future software versions.
-
----
-
-## Related Documentation
-
-- [Repository Overview](README.md)
-- [Installation Guide](INSTALLATION.md)
-- [Performance Benchmarks](BENCHMARKS.md)
-- [Troubleshooting](TROUBLESHOOTING.md)
-- [Development Security Policy](SECURITY.md)
-- [Changelog](CHANGELOG.md)
-- [Shared AI Infrastructure](https://github.com/AurelSto/local-ai)
-- [Homelab Infrastructure](https://github.com/AurelSto/homelab)
+See [installation](INSTALLATION.md), [troubleshooting](TROUBLESHOOTING.md), [repository overview](README.md) and [changelog](CHANGELOG.md).

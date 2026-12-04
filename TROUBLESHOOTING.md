@@ -1,386 +1,87 @@
 # Troubleshooting
 
-Practical troubleshooting guidance for the local AI
-development environment.
+Diagnose before changing configuration. Preserve working settings, change one variable at a time, and verify the affected functionality afterward. Avoid unnecessary downloads, restarts and destructive recovery. Keep credentials and raw diagnostic logs private.
 
-This guide focuses on observed installation, inference,
-configuration and integration issues rather than
-repeating the complete installation procedure.
+## 1. Initial diagnostics
 
-For detailed configuration instructions, refer to
-[INSTALLATION.md](INSTALLATION.md).
-
-For performance measurements and engineering analysis,
-refer to [BENCHMARKS.md](BENCHMARKS.md).
-
----
-
-## 1. Quick Diagnostics
-
-Before changing any configuration, establish the
-current system state.
-
-Run the centralized validation script from the
-repository root:
+From the repository root, review and run the validator when functional checks are required:
 
 ```bash
 ./scripts/validate.sh
 ```
 
-The validator reports successful checks, warnings
-and failures.
+Exit code 0 means no failed checks; 1 means at least one failure. Review warnings individually. Successful validation does not establish functional IDE behavior or complete installation reproducibility.
 
-Warnings require review but do not necessarily
-indicate a broken installation.
-
-Useful diagnostic commands:
-
-| Command | Purpose |
-|---|---|
-| `systemctl is-active ollama` | Check inference service |
-| `ollama list` | List installed models |
-| `ollama ps` | Inspect resident models |
-| `free -h` | Inspect memory availability |
-| `vmstat 1 10` | Monitor resource activity |
-| `cat /proc/pressure/memory` | Inspect memory pressure |
-| `code --list-extensions --show-versions` | Inspect IDE extensions |
-| `docker ps` | Inspect container status |
-| `git status --short` | Inspect repository state |
-
-Inspect recent Ollama service logs:
-
-```bash
-journalctl -u ollama -n 100 --no-pager
-```
-
-Prefer read-only diagnostics before restarting
-services, reinstalling software or changing
-system-wide settings.
-
----
-
-## 2. Ollama and Model Issues
-
-### Ollama API Unavailable
-
-**Symptom:** Continue cannot communicate with Ollama,
-or inference requests fail with connection errors.
-
-**Possible cause:** The service is stopped or the
-configured API endpoint is incorrect.
+Read-only diagnostics:
 
 ```bash
 systemctl is-active ollama
 curl -fsS http://127.0.0.1:11434/api/version
 ss -ltn 'sport = :11434'
-```
-
-Verify the endpoint in the Continue configuration.
-
-If the service is stopped, inspect its journal
-before attempting to start it:
-
-```bash
-sudo systemctl start ollama
-```
-
-Starting or restarting a shared Ollama service
-can affect other applications.
-
-### Optimized Model Not Found
-
-**Symptom:** Continue reports that a configured
-model does not exist.
-
-Check the registered models:
-
-```bash
 ollama list
+ollama ps
+journalctl -u ollama -n 100 --no-pager
+free -h
+vmstat 1 10
+cat /proc/pressure/memory
+code --list-extensions --show-versions
+docker ps
+git status --short
+```
+
+Review logs locally before sharing sanitized excerpts.
+
+## 2. Ollama and performance
+
+**Connection failure:** Check service status, API response and Continue's localhost endpoint. If Ollama is stopped, inspect its journal before starting it with `sudo systemctl start ollama`. Shared service restarts can interrupt other clients.
+
+**Missing models or incorrect parameters:**
+
+```bash
 ollama show local-coder:7b --parameters
 ollama show local-coder:1.5b --parameters
 ```
 
-Expected optimized parameters:
+Expected thread/context pairs are 4/4096 and 2/2048 respectively. If aliases are missing, review `./scripts/setup-models.sh` before running it; it may download weights and recreate aliases. Failed setup is not transactional: completed operations may remain. Inspect errors and registered models before retrying.
 
-| Model | Threads | Context |
-|---|---:|---:|
-| local-coder:7b | 4 | 4096 |
-| local-coder:1.5b | 2 | 2048 |
+**Repeated model loading:** Inspect `ollama ps` and privately review `systemctl show ollama --property=Environment`. The shared service permits up to two resident models and one parallel request per model. The current service default keep-alive is 30 minutes; Continue's documented request setting is 300 seconds. Request overrides and scheduler eviction affect residency. Do not increase limits without evaluating resources.
 
-If the optimized models are missing, review and run:
+**Slow first response:** Compare API load duration and generation duration. Distinguish cold loading from warm inference. Longer residency reduces reload delays but retains memory.
 
-```bash
-./scripts/setup-models.sh
-```
+**Slow concurrent autocomplete:** Historical six-plus-six inference threads competed for six CPUs. Use the optimized four-plus-two allocation. Inspect runnable tasks, CPU utilization, I/O wait and swap activity. For controlled reproduction, close the IDE, ensure unrelated inference is idle and run `./benchmarks/concurrent-inference.sh compare` only when the load is acceptable. Historical measurements and current acceptance criteria are in [BENCHMARKS.md](BENCHMARKS.md).
 
-This operation may download model data and recreate
-the optimized model aliases.
-
-### Models Do Not Remain Loaded Together
-
-**Symptom:** Switching between coding and autocomplete
-causes repeated model loading.
-
-Inspect model residency and service configuration:
-
-```bash
-ollama ps
-systemctl show ollama --property=Environment
-```
-
-The validated configuration permits two resident
-models with one parallel request per model.
-
-Review the model residency and service configuration
-sections in [ARCHITECTURE.md](ARCHITECTURE.md).
-
-Do not increase model residency limits without
-evaluating available memory.
-
----
-
-## 3. Performance and Resource Issues
-
-### Slow Concurrent Autocomplete
-
-**Symptom:** Autocomplete becomes extremely slow while
-the coding model generates a response.
-
-**Confirmed cause in the tested baseline:** CPU
-oversubscription caused by two models requesting
-six inference threads each on a six-core processor.
-
-Use the optimized four-thread coding model and
-two-thread autocomplete model.
-
-Monitor system activity:
-
-```bash
-vmstat 1 10
-```
-
-Inspect the runnable task count, CPU utilization,
-I/O wait and swap activity.
-
-For controlled reproduction, run:
-
-```bash
-./benchmarks/concurrent-inference.sh compare
-```
-
-Close the IDE and confirm that no unrelated inference
-workloads are running before starting the benchmark.
-
-The benchmark creates substantial CPU and memory
-load and may affect other inference clients.
-
-Observed automated results:
-
-| Metric | Baseline | Optimized |
-|---|---:|---:|
-| Coding throughput | 3.27 t/s | 6.24 t/s |
-| Autocomplete API duration | 46.06 s | 2.08 s |
-
-These measurements are specific to the tested
-hardware and workload.
-
-### Slow First Response
-
-**Symptom:** The first inference request is
-significantly slower than subsequent requests.
-
-**Possible cause:** Cold model loading.
-
-Check model residency:
-
-```bash
-ollama ps
-```
-
-Compare the API response's load duration with
-its generation duration.
-
-Allow the model to load before assessing warm
-inference performance.
-
-Increasing keep-alive durations reduces repeated
-loading but retains model memory for longer.
-
-### High Swap Allocation
-
-**Symptom:** Swap remains allocated even when
-available RAM appears sufficient.
-
-Allocated swap alone does not demonstrate active
-memory pressure.
-
-```bash
-free -h
-vmstat 1 10
-cat /proc/pressure/memory
-```
-
-Ignore the initial historical vmstat report when
-assessing current interval activity.
-
-Investigate sustained swap-in or swap-out activity,
-persistent memory pressure and reduced available RAM.
-
-Close unnecessary applications and avoid additional
-resident models when memory becomes constrained.
-
-Do not disable swap or clear filesystem caches
-as a routine troubleshooting measure.
-
-### Memory Remains Allocated After Inference
-
-Ollama retains models according to their
-configured keep-alive duration.
-
-Inspect residency using:
-
-```bash
-ollama ps
-```
-
-Allow unused models to expire naturally.
-
-If immediate unloading is necessary, and no client
-is using the affected models:
+**High swap or retained memory:** Allocated swap alone does not demonstrate pressure. Ignore the first historical `vmstat` report; inspect subsequent swap-in/out intervals, available RAM and memory pressure. Close unnecessary workloads. Do not routinely disable swap or clear caches. Allow idle models to expire, or explicitly unload unused models if necessary:
 
 ```bash
 ollama stop local-coder:7b
 ollama stop local-coder:1.5b
 ```
 
-Repeat the memory and residency checks afterward.
+Check that no client needs these models before unloading; repeat residency and memory checks afterward.
 
----
+## 3. VS Code and Continue
 
-## 4. VS Code and Continue Issues
-
-### Continue Configuration Not Applied
-
-**Symptom:** Incorrect models, completion settings
-or interaction profiles appear in the IDE.
-
-Compare the active configuration with the
-repository template:
+**Configuration mismatch:** Compare the active configuration locally:
 
 ```bash
-diff -u config/continue/config.yaml \
-    "$HOME/.continue/config.yaml"
+diff -u config/continue/config.yaml "$HOME/.continue/config.yaml"
 ```
 
-Inspect differences before replacing the active file.
+Preserve existing settings before applying the [installation procedure](INSTALLATION.md). Reload the VS Code window afterward.
 
-Preserve a backup of existing settings and follow
-the configuration procedure in
-[INSTALLATION.md](INSTALLATION.md).
+**Verbose reasoning:** Disabling Qwen3 thinking did not reliably suppress reasoning in the original evaluation. Use the selected Qwen2.5-Coder profiles: Tutor for learning, Coding and Debugging for implementation, Autocomplete for inline suggestions. Do not increase output limits to address verbosity.
 
-Reload the VS Code window after configuration changes.
+**Missing autocomplete:** Verify Continue is enabled, autocomplete is active and `local-coder:1.5b` is configured. Type a simple Python function, wait for ghost text and accept with Tab. Configuration alone is not functional evidence.
 
-### Unwanted Model Reasoning
+**HTTP 500 during autocomplete:** Occasional cold-request failures were observed; root cause remains unconfirmed. Inspect the journal and residency, warm the model and retry. Investigate recurring failures.
 
-**Symptom:** Responses contain lengthy reasoning,
-thinking markers or excessive generated content.
+**High IDE resource usage:** Run `code --status`, close unnecessary windows and inspect extensions. The template sets `"chat.disableAIFeatures": true` to disable built-in AI while retaining Continue.
 
-During the original evaluation, disabling thinking
-for Qwen3 did not reliably eliminate reasoning output.
+**Workspace Trust warning:** Review VS Code trust settings. The permissive untrusted-file setting is intentionally excluded from the template. Do not weaken protections to silence warnings.
 
-The validated configuration instead uses
-Qwen2.5-Coder models.
+## 4. Python environment
 
-Select the appropriate Continue profile:
-
-- Programming Tutor for learning.
-- Coding and Debugging for implementation.
-- Autocomplete for inline suggestions.
-
-Avoid increasing generation limits as a
-workaround for unnecessarily verbose answers.
-
-### Missing Autocomplete Suggestions
-
-Verify that Continue is installed and enabled.
-
-Check that autocomplete is enabled through the IDE
-and that the configured model is local-coder:1.5b.
-
-```bash
-code --list-extensions --show-versions
-ollama show local-coder:1.5b --parameters
-```
-
-Open a Python file and begin typing a simple
-function or expression.
-
-Wait for the inline suggestion and accept it
-using Tab.
-
-The presence of an autocomplete setting alone
-does not prove functional completion behavior.
-
-### Autocomplete Request Failures
-
-Occasional HTTP 500 responses were observed during
-the original cold autocomplete evaluation.
-
-A definitive root cause was not established.
-
-Inspect the Ollama journal and model residency.
-Allow the model to warm up and repeat the operation.
-
-Repeated failures require investigation rather than
-being dismissed as normal behavior.
-
-### Excessive IDE Resource Consumption
-
-Check the running VS Code processes:
-
-```bash
-code --status
-```
-
-Close unnecessary editor windows and inspect
-background extensions.
-
-The validated configuration disables built-in
-VS Code AI features while retaining Continue:
-
-```json
-{
-    "chat.disableAIFeatures": true
-}
-```
-
-This setting is part of the repository template.
-Review application behavior after changes.
-
-### Workspace Trust Warning
-
-The validator warns when untrusted files are
-configured to open without the expected prompt.
-
-Review Workspace Trust in VS Code settings and
-restore a more restrictive policy where appropriate.
-
-The permissive setting is intentionally excluded
-from the repository template.
-
-Do not disable workspace security protections
-merely to eliminate validation warnings.
-
----
-
-## 5. Python Environment Issues
-
-### Incorrect Python Interpreter
-
-**Symptom:** Packages or Python versions differ
-between terminal execution and the IDE.
-
-From the Python learning workspace:
+From the learning workspace:
 
 ```bash
 python3 --version
@@ -388,292 +89,38 @@ python3 --version
 .venv/bin/python -m pip --version
 ```
 
-Use the VS Code command palette:
+For interpreter mismatches, use `Python: Select Interpreter` and choose the workspace `.venv` interpreter. Explicit executable paths avoid shell activation ambiguity.
 
-`Python: Select Interpreter`
+For a missing environment, review and run `./scripts/setup-python.sh` from the infrastructure repository. It preserves workspace content and refuses to overwrite a broken environment. Preserve dependency information and back up a damaged environment before rebuilding; never delete the entire workspace.
 
-Select the interpreter within the workspace's
-`.venv` directory.
+For debugger failures, check Python and Python Debugger extensions, select the interpreter, open a Python file and test a breakpoint. Inspect debugger output channels.
 
-Using its explicit executable path avoids
-ambiguity caused by shell activation state.
+## 5. Shared infrastructure
 
-### Missing or Broken Virtual Environment
+AnythingLLM uses `http://host.docker.internal:11434`, not container localhost. Inspect `docker ps` and `docker logs --tail 100 anythingllm` privately. Verify gateway resolution and permitted connectivity. Do not switch Ollama to localhost-only binding without considering container clients.
 
-Use the repository setup script to create
-a missing Python learning environment:
+AnythingLLM and Continue compete for CPU, RAM and model residency; simultaneous inference was not benchmarked. Avoid competing heavy workloads when IDE responsiveness matters.
 
-```bash
-./scripts/setup-python.sh
-```
+For network concerns, inspect `ss -ltn 'sport = :11434'` and `sudo ufw status verbose`. Wildcard binding provides no authentication. Review effective firewall, Tailnet, Docker and proxy policies; local checks cannot establish external reachability. Never expose the unauthenticated API publicly. See [ARCHITECTURE.md](ARCHITECTURE.md) and [shared infrastructure security](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
 
-The script preserves existing workspace content
-and refuses to overwrite a broken virtual environment.
+## 6. Scripts and Git
 
-For a damaged environment, first preserve any
-required dependency information and back up the
-existing environment before rebuilding it.
-
-Do not delete the complete learning workspace.
-
-### Python Debugging Does Not Start
-
-Confirm that the Python and Python Debugger
-extensions are installed and enabled.
-
-Select the correct interpreter, open a Python
-file, add a breakpoint and start debugging.
-
-Review the Python and debugger output channels
-if execution fails.
-
----
-
-## 6. Infrastructure and Connectivity
-
-### AnythingLLM Cannot Reach Ollama
-
-When AnythingLLM runs inside a Docker container,
-its localhost address refers to the container,
-not the host operating system.
-
-The validated integration uses a configured
-host gateway:
-
-`http://host.docker.internal:11434`
-
-Verify container status:
+**Script errors:** Inspect permissions with `ls -l scripts/ benchmarks/`. Check syntax without execution:
 
 ```bash
-docker ps
-docker logs --tail 100 anythingllm
+for script in scripts/setup-models.sh scripts/setup-python.sh scripts/validate.sh benchmarks/concurrent-inference.sh; do
+    bash -n "$script" || break
+done
 ```
 
-Confirm that the configured host gateway resolves
-inside the container and that network policy permits
-access to the Ollama service.
+Restore executable permissions only where needed (`chmod +x` on the affected script). Execute scripts using Bash, not by sourcing them into another shell.
 
-Do not replace the shared service configuration
-with a standalone localhost-only configuration
-without considering existing container clients.
+**Missing benchmark artifacts:** Inspect `find benchmarks/results -maxdepth 2 -type f` and execution output. Results-directory creation requires confirmation. Generated results are excluded from Git; verify with `git check-ignore -v benchmarks/results/test.json`.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md).
+**Zsh commands disappear:** `path` is a special array linked to PATH. Avoid using it as a loop variable. Inspect `echo "$PATH"` and `command -v git`; recover PATH from a known-good session or saved configuration. Use separate Bash processes for maintenance.
 
-### Competing Inference Workloads
+**GitHub HTTP 403:** Inspect `git remote -v` privately; URLs may contain credentials. `git ls-remote --heads origin` establishes read access, not write permission. Check fine-grained token repository access and Contents write permission. Correct permissions where appropriate; remove embedded credentials securely and assess exposure.
 
-AnythingLLM and Continue share the same
-inference service and hardware resources.
+**Credential retrieval failure:** Privately inspect `git config --show-origin --get-all credential.helper`, helper executable, keyring state, session D-Bus and repository configuration. Never print retrieved secrets, share authentication traces, erase credentials as a first step or fall back to plaintext. Reboot persistence remains a separate validation requirement. See [Git Credential Management](https://github.com/AurelSto/homelab/blob/main/docs/security/git-credential-management.md).
 
-Concurrent requests may compete for CPU time,
-model residency and available memory.
-
-Inspect active models:
-
-```bash
-ollama ps
-```
-
-Avoid simultaneous heavy workloads when consistent
-IDE responsiveness is required.
-
-Concurrent AnythingLLM and IDE inference was not
-independently benchmarked.
-
-### Network Exposure
-
-Inspect listening sockets:
-
-```bash
-ss -ltn 'sport = :11434'
-sudo ufw status verbose
-```
-
-Binding Ollama to all interfaces does not itself
-provide authentication or access restrictions.
-
-Review firewall rules, container connectivity,
-VPN access and reverse proxy configuration.
-
-Do not expose the unauthenticated Ollama API
-directly to the public internet.
-
-Local connectivity checks do not establish
-whether the API is externally accessible.
-
----
-
-## 7. Automation and Repository Issues
-
-### Script Permission or Syntax Errors
-
-Inspect script permissions and syntax:
-
-```bash
-ls -l scripts/
-bash -n scripts/setup-models.sh
-bash -n scripts/setup-python.sh
-bash -n scripts/validate.sh
-bash -n benchmarks/concurrent-inference.sh
-```
-
-Restore executable permissions where necessary:
-
-```bash
-chmod +x scripts/*.sh
-chmod +x benchmarks/concurrent-inference.sh
-```
-
-Execute the scripts using Bash rather than
-sourcing them into another shell.
-
-### Model Setup Fails Partway Through
-
-The model setup script stops when a required
-operation fails.
-
-Previously completed downloads or model creation
-operations may remain in place.
-
-Inspect the error output and registered models
-before retrying.
-
-The script does not provide transactional rollback.
-
-### Validation Reports Warnings
-
-The validator returns:
-
-| Exit code | Meaning |
-|---|---|
-| 0 | No failed checks |
-| 1 | One or more failed checks |
-
-Review the reported warnings individually.
-
-Configuration differences and extension version
-changes may be intentional.
-
-A successful validation result does not replace
-functional IDE and application testing.
-
-### Benchmark Results Missing
-
-Inspect the generated results directory:
-
-```bash
-find benchmarks/results -maxdepth 2 -type f
-```
-
-The benchmark requires confirmation before
-creating its results directory.
-
-Inspect the execution output and available
-artifacts if a benchmark terminates prematurely.
-
-Generated results are intentionally excluded
-from Git:
-
-```bash
-git check-ignore -v benchmarks/results/test.json
-```
-
-### Commands Suddenly Become Unavailable in Zsh
-
-Zsh treats `path` as a special array linked
-to the PATH environment variable.
-
-Using `path` as an ordinary loop variable can
-accidentally overwrite executable search paths.
-
-Use descriptive names such as `file_to_check`
-and run maintenance scripts in a separate
-Bash process.
-
-Inspect the current PATH:
-
-```bash
-echo "$PATH"
-command -v git
-```
-
-If PATH was overwritten, recover the original
-value from a known-good session or saved
-configuration before continuing.
-
-### GitHub Push Returns HTTP 403
-
-**Symptom:** Reading the remote repository succeeds,
-but pushing changes returns a permission error.
-
-Verify the remote configuration privately. Remote URLs
-may contain embedded credentials; do not publish raw
-remote output. If a credential is embedded in a URL,
-remove it securely and review possible exposure before
-continuing.
-
-```bash
-git remote -v
-git ls-remote --heads origin
-```
-
-Successful remote reads do not establish permission
-to push changes.
-
-For fine-grained Personal Access Tokens, verify
-that the target repository is included and
-Contents permission allows writing.
-
-Update the existing token permissions where
-appropriate rather than unnecessarily regenerating it.
-
-Do not publish tokens or saved credential files.
-
-### Git Credential Helper or Keyring Failure
-
-**Symptom:** Git repeatedly requests authentication,
-or credential retrieval fails in a desktop or SSH session.
-
-Inspect the configured credential helper privately:
-
-```bash
-git config --show-origin --get-all credential.helper
-```
-
-Review the helper executable, desktop keyring state,
-session D-Bus availability and repository-specific
-credential configuration.
-
-Do not print credential retrieval output, enable
-authentication tracing in shared logs, or erase stored
-credentials as an initial diagnostic action.
-
-Do not fall back to plaintext credential storage merely
-to bypass a keyring or session problem.
-
-See [Git Credential Management](https://github.com/AurelSto/homelab/blob/main/docs/security/git-credential-management.md)
-for controlled diagnostics, migration and recovery.
-
-Credential retrieval after reboot must be validated
-separately from an already unlocked desktop session.
-
-### Recovery Principles
-
-- Preserve working configurations before editing.
-- Change one configuration variable at a time.
-- Avoid unnecessary shared service restarts.
-- Verify functionality after each change.
-- Keep credentials and generated raw logs local.
-- Record reproducible failures and their resolutions.
-
----
-
-## Related Documentation
-
-- [Repository Overview](README.md)
-- [Architecture Overview](ARCHITECTURE.md)
-- [Installation Guide](INSTALLATION.md)
-- [Performance Benchmarks](BENCHMARKS.md)
-- [Development Security Policy](SECURITY.md)
-- [Changelog](CHANGELOG.md)
-- [Shared AI Infrastructure](https://github.com/AurelSto/local-ai)
-- [Git Credential Management](https://github.com/AurelSto/homelab/blob/main/docs/security/git-credential-management.md)
+Record reproducible failures, corrective actions and remaining limitations. See [SECURITY.md](SECURITY.md) for development security and [README.md](README.md) for repository navigation.
