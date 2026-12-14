@@ -13,6 +13,9 @@ Implementation milestones follow the principles of [Keep a Changelog](https://ke
 - Architecture, installation, performance, troubleshooting and development security documentation.
 - GitHub issue templates and consolidated test cases and historical executions, retaining failed and partial outcomes alongside successful results.
 
+- Offline repository validator and GitHub Actions CI for shell syntax,
+  ShellCheck, required configuration files and JSON/YAML validation.
+
 ### Changed
 
 - Optimized coding and autocomplete inference using four and two threads respectively, bounded contexts and tuned completion settings. Shared Ollama permits two resident models and one parallel request per model.
@@ -35,7 +38,18 @@ Implementation milestones follow the principles of [Keep a Changelog](https://ke
 
 Historical checks covered API and IDE integration, configuration exports, Python debugging, manual and automated benchmarks, shell syntax, repository exclusions and publication review. The environment validator reported a workspace trust warning. Post-upgrade evaluation retained functional and performance shortfalls; see [BENCHMARKS.md](BENCHMARKS.md).
 
-Outstanding work includes reboot credential persistence, additional credential recovery checks, clean installation, ShellCheck, automated configuration checks, pre-commit and CI secret scanning, repeated statistical benchmarks and runtime privacy verification. Concurrent AnythingLLM and IDE inference remains unbenchmarked.
+On 2026-12-14, ShellCheck validation passed for all four existing
+shell scripts ([EX-DEV-09](https://github.com/AurelSto/local-ai-dev/issues/17)).
+The new offline validator passed all 25 reported local checks, including
+five shell scripts and the CI workflow configuration.
+The initial GitHub Actions execution passed all six steps in 31 seconds
+([EX-DEV-10](https://github.com/AurelSto/local-ai-dev/issues/18),
+[CI evidence](https://github.com/AurelSto/local-ai-dev/actions/runs/49310296392)).
+
+Pull request and manual workflow triggers, negative-path testing
+and application-specific configuration semantics remain unverified.
+
+Outstanding work includes reboot credential persistence, additional credential recovery checks, clean installation, application-specific configuration validation, pre-commit and CI secret scanning, repeated statistical benchmarks and runtime privacy verification. Concurrent AnythingLLM and IDE inference remains unbenchmarked.
 
 Each publication candidate requires fresh scoped review and secret scanning. Historical validation does not establish complete offline operation or exhaustive security assurance.
 

@@ -20,16 +20,27 @@ This repository maintains development-specific test specifications and execution
 From the repository root, review the applicable test specification before running checks:
 
 ```bash
-bash -n scripts/setup-models.sh
-bash -n scripts/setup-python.sh
-bash -n scripts/validate.sh
-bash -n benchmarks/concurrent-inference.sh
+./scripts/validate-offline.sh
+```
+
+The offline validator requires Git, Bash, ShellCheck,
+Python 3 and PyYAML. It checks shell syntax, static
+analysis, required configuration files and JSON/YAML
+parsing without requiring running AI services.
+
+GitHub Actions executes the same validator on an
+Ubuntu 24.04 runner for pushes to main, pull requests
+targeting main and manual workflow dispatch.
+
+For environment-specific validation, run:
+
+```bash
 ./scripts/validate.sh
 ```
 
 The validator does not replace functional IDE testing. Follow [INSTALLATION.md](INSTALLATION.md) for setup and functional checks and [BENCHMARKS.md](BENCHMARKS.md) for controlled inference measurements and acceptance criteria. Benchmarks consume shared CPU and memory resources; obtain approval before running them on an active shared deployment.
 
-## Historical executions
+## Test executions
 
 | Execution | Result |
 |---|---|
@@ -41,8 +52,12 @@ The validator does not replace functional IDE testing. Follow [INSTALLATION.md](
 | [EX-DEV-06](https://github.com/AurelSto/local-ai-dev/issues/14) | Partial |
 | [EX-DEV-07](https://github.com/AurelSto/local-ai-dev/issues/15) | Partial |
 | [EX-DEV-08](https://github.com/AurelSto/local-ai-dev/issues/16) | Fail |
+| [EX-DEV-09](https://github.com/AurelSto/local-ai-dev/issues/17) | Pass |
+| [EX-DEV-10](https://github.com/AurelSto/local-ai-dev/issues/18) | Pass |
 
-These are historical outcomes, not fresh validation. Failed and partial executions remain part of the evidence. Historical acceptance criteria are not retroactively replaced by future thresholds.
+EX-DEV-01 through EX-DEV-08 represent historical outcomes.
+EX-DEV-09 and EX-DEV-10 were executed on 2026-12-14,
+covering ShellCheck and offline CI validation respectively. Failed and partial executions remain part of the evidence. Historical acceptance criteria are not retroactively replaced by future thresholds.
 
 ## Recording results
 
@@ -50,4 +65,12 @@ Create a separate Test Execution linked to the applicable Test Cases. Record the
 
 Keep raw logs, private prompts, credentials and sensitive evidence outside the public repository. Publish sanitized findings only, following [SECURITY.md](SECURITY.md).
 
-Outstanding verification includes independent clean installation, ShellCheck, repeated benchmark statistics, and broader functional and privacy coverage. Concurrent AnythingLLM and IDE performance remains unvalidated.
+Outstanding verification includes independent clean installation, repeated benchmark statistics, and broader functional and privacy coverage. Concurrent AnythingLLM and IDE performance remains unvalidated.
+
+Offline CI validation passed all 25 reported local checks
+and all six steps of the initial GitHub Actions execution.
+See [CI run 49310296392](https://github.com/AurelSto/local-ai-dev/actions/runs/49310296392).
+
+Pull request and manual workflow triggers, negative-path
+testing and application-specific configuration semantics
+remain unverified.
