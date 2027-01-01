@@ -2,7 +2,7 @@
 
 ## 1. Scope and environment
 
-The project evaluates CPU-only programming assistance, inline completion and concurrent inference using Ollama and Continue. Historical measurements from November 2026 use 16 GB RAM (14.53 GiB usable); December 2–3 evaluations follow an upgrade to 32 GB (30.25 GiB usable). Both use an Intel Core i5-9500, six cores and six logical CPUs, UHD 630 integrated graphics, no dedicated inference GPU, 4 GiB swap and Ollama 0.40.14. The November software reference is Ubuntu 26.04.1 LTS, VS Code 1.147.0, Continue 2.0.0, Python 3.14.4 and Git 2.53.0. Existing Docker services remained running; the automated November benchmark used a closed IDE, unlike the interactive evaluations.
+The initial evaluations focused on CPU-only programming assistance, inline completion and concurrent inference using Ollama and Continue. Historical measurements from November 2026 use 16 GB RAM (14.53 GiB usable); December 2–3 evaluations follow an upgrade to 32 GB (30.25 GiB usable). Both use an Intel Core i5-9500, six cores and six logical CPUs, UHD 630 integrated graphics, no dedicated inference GPU, 4 GiB swap and Ollama 0.40.14. The November software reference is Ubuntu 26.04.1 LTS, VS Code 1.147.0, Continue 2.0.0, Python 3.14.4 and Git 2.53.0. Existing Docker services remained running; the automated November benchmark used a closed IDE, unlike the interactive evaluations.
 
 API durations are Ollama-reported seconds (nanosecond fields divided by 1e9). Generation throughput is eval_count divided by generation duration, not total request duration. Available RAM, swap and memory pressure are sampled using free, vmstat and /proc/pressure/memory; runner settings and HTTP timings are inspected through the service journal. Exclude the first historical vmstat row when assessing interval activity. Allocated swap is not proof of active swapping. Model residency is not proof of simultaneous generation.
 
@@ -138,6 +138,22 @@ Concurrent test preloaded both aliases at normal contexts, streamed the LRU codi
 Six of seven technical targets passed: coding >=4.4 t/s (session-specific threshold), completion <=2 s, available >=10 GiB, zero swap, no API errors and two resident models. Completion >=15 t/s failed. Session assessment Partial; consolidated execution EX-DEV-08 records Fail against performance acceptance. Functional coding also incomplete. No post-upgrade IDE latency measurement. Compared with November automated optimized 3.6 GiB available/2.1 GiB swap, headroom improved substantially; different workloads prevent attributing speed changes to RAM.
 
 December AnythingLLM configuration inspection passed, but inference/connectivity and concurrent performance were not retested. Service keep-alive changed from 5m to 30m; local smoke returned OK and scheduled expiry ~29 minutes. Actual expiry and client overrides not verified. See [shared AI infrastructure](https://github.com/AurelSto/local-ai).
+
+### December 28 GPU screening
+
+Historical user-reported Ollama measurements on the NVIDIA T1000 8 GB,
+driver 620.73.04. Ollama status reported both models at 100% GPU with
+context 4096.
+
+| Model / run | Input tokens | Output tokens | Prompt t/s | Generation t/s | Total s | Load s |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen2.5-Coder 7B cold | 49 | 165 | 1.68 | 10.96 | 80.657 | 36.358 |
+| Qwen2.5-Coder 7B warm | 49 | 111 | 19.25 | 27.56 | 4.112 | 0.002 |
+| Qwen2.5-Coder 1.5B | 41 | 306 | 176.49 | 93.33 | 5.839 | 2.322 |
+
+The warm 7B request reused 48 cached prompt tokens. Different workloads
+and cache states prevent a controlled CPU-versus-GPU comparison.
+The GPU is temporarily removed; revalidation is pending.
 
 ## 7. Acceptance and limitations
 

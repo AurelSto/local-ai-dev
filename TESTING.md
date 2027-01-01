@@ -14,6 +14,7 @@ This repository maintains development-specific test specifications and execution
 | [DEV-06](https://github.com/AurelSto/local-ai-dev/issues/6) | Standalone inference performance |
 | [DEV-07](https://github.com/AurelSto/local-ai-dev/issues/7) | Concurrent inference performance |
 | [DEV-08](https://github.com/AurelSto/local-ai-dev/issues/8) | Benchmark execution and evidence integrity |
+| [DEV-09](https://github.com/AurelSto/local-ai-dev/issues/19) | CI secret scanning integration |
 
 ## Validation procedures
 
@@ -31,6 +32,8 @@ parsing without requiring running AI services.
 GitHub Actions executes the same validator on an
 Ubuntu 24.04 runner for pushes to main, pull requests
 targeting main and manual workflow dispatch.
+
+A separate Gitleaks v8.30.1 CI job scans available Git history.
 
 For environment-specific validation, run:
 
@@ -54,10 +57,13 @@ The validator does not replace functional IDE testing. Follow [INSTALLATION.md](
 | [EX-DEV-08](https://github.com/AurelSto/local-ai-dev/issues/16) | Fail |
 | [EX-DEV-09](https://github.com/AurelSto/local-ai-dev/issues/17) | Pass |
 | [EX-DEV-10](https://github.com/AurelSto/local-ai-dev/issues/18) | Pass |
+| [EX-DEV-11](https://github.com/AurelSto/local-ai-dev/issues/20) | Pass with Warning |
+| [EX-DEV-12](https://github.com/AurelSto/local-ai-dev/issues/21) | Pass with Warning |
 
 EX-DEV-01 through EX-DEV-08 represent historical outcomes.
 EX-DEV-09 and EX-DEV-10 were executed on 2026-12-14,
-covering ShellCheck and offline CI validation respectively. Failed and partial executions remain part of the evidence. Historical acceptance criteria are not retroactively replaced by future thresholds.
+covering ShellCheck and offline CI validation respectively.
+EX-DEV-11 and EX-DEV-12 cover Gitleaks CI validation on 2026-12-26. Failed and partial executions remain part of the evidence. Historical acceptance criteria are not retroactively replaced by future thresholds.
 
 ## Recording results
 

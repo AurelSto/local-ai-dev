@@ -10,7 +10,7 @@ The project reuses the native Ollama service from [local-ai](https://github.com/
 |---|---|
 | CPU | Intel Core i5-9500, 6 cores / 6 threads |
 | RAM | 32 GB DDR4 (30.25 GiB usable), upgraded from 16 GB |
-| Graphics | Intel UHD 630; CPU / AVX2 inference |
+| Graphics | Intel UHD 630; CPU / AVX2 baseline; T1000 8 GB temporarily removed |
 | Swap | 4 GiB |
 | OS | Ubuntu 26.04.1 LTS |
 | Ollama | 0.40.14 |
@@ -71,6 +71,7 @@ Review and apply the Continue and VS Code templates following [INSTALLATION.md](
 | [Benchmarks](BENCHMARKS.md) | Performance evidence and reproduction |
 | [Troubleshooting](TROUBLESHOOTING.md) | Diagnostics and recovery |
 | [Security](SECURITY.md) | Privacy, workspace trust and publication safety |
+| [Testing](TESTING.md) | Test coverage and execution evidence |
 | [Changelog](CHANGELOG.md) | Implemented milestones |
 | `config/` | Continue, VS Code and Ollama templates |
 | `scripts/` | Model setup, Python setup and validation |
@@ -86,7 +87,7 @@ The shared Ollama API lacks authentication by default. Restrict network access t
 
 CPU throughput, cold loading and large prompts limit responsiveness. Occasional autocomplete failures were observed; their cause remains unconfirmed. Chat and inline editing are preferred over unvalidated Agent and Plan workflows. Concurrent AnythingLLM and IDE inference remains unbenchmarked. Retune thread allocation for different hardware.
 
-Potential improvements include GPU acceleration, larger models and context windows, repeated performance regression measurements, task-specific model selection, validated agent workflows and CI integration.
+Potential improvements include GPU revalidation after reinstallation, larger models and context windows, repeated performance measurements, task-specific model selection, validated agent workflows and broader CI coverage.
 
 ## Related repositories
 

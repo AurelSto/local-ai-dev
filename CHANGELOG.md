@@ -21,6 +21,7 @@ Implementation milestones follow the principles of [Keep a Changelog](https://ke
 - Optimized coding and autocomplete inference using four and two threads respectively, bounded contexts and tuned completion settings. Shared Ollama permits two resident models and one parallel request per model.
 - Preserved AnythingLLM and shared inference ownership in [local-ai](https://github.com/AurelSto/local-ai); centralized infrastructure and general security guidance in [homelab](https://github.com/AurelSto/homelab).
 - December 2026: upgraded reference hardware from 16 to 32 GB RAM and evaluated coding, context scaling and autocomplete. Increased the shared service default keep-alive from five to thirty minutes; Continue's documented request setting remains 300 seconds.
+- 2026-12-28: recorded NVIDIA T1000 8 GB CUDA detection and standalone inference measurements. GPU temporarily removed; revalidation pending.
 - Consolidated documentation to separate current configuration, historical measurements and outstanding verification.
 
 ### Fixed
@@ -32,6 +33,7 @@ Implementation milestones follow the principles of [Keep a Changelog](https://ke
 
 - Configured local inference, reduced telemetry and documented workspace trust, generated code review and sensitive data exclusions.
 - Migrated reference Git credentials from plaintext storage to a protected OS-backed helper; verified inspected desktop and SSH contexts. Adopted privacy-preserving Git identity and scoped secret scanning, retaining private audit and recovery evidence separately.
+- 2026-12-26: implemented Gitleaks v8.30.1 CI and local pre-commit scanning across the three engineering repositories. See [shared scanning controls](https://github.com/AurelSto/homelab/blob/main/docs/security/secret-scanning.md).
 - Subsequent infrastructure reviews addressed Tailnet access, external Ollama reachability and Docker isolation with documented limitations and accepted residual risks. See the [shared security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
 
 ### Validation and outstanding work
@@ -49,7 +51,7 @@ The initial GitHub Actions execution passed all six steps in 31 seconds
 Pull request and manual workflow triggers, negative-path testing
 and application-specific configuration semantics remain unverified.
 
-Outstanding work includes reboot credential persistence, additional credential recovery checks, clean installation, application-specific configuration validation, pre-commit and CI secret scanning, repeated statistical benchmarks and runtime privacy verification. Concurrent AnythingLLM and IDE inference remains unbenchmarked.
+Outstanding work includes reboot credential persistence, additional credential recovery checks, clean installation, application-specific configuration validation, repeated statistical benchmarks and runtime privacy verification. Concurrent AnythingLLM and IDE inference remains unbenchmarked.
 
 Each publication candidate requires fresh scoped review and secret scanning. Historical validation does not establish complete offline operation or exhaustive security assurance.
 

@@ -65,7 +65,9 @@ sequenceDiagram
 
 ## 3. CPU and memory architecture
 
-The reference host uses an Intel Core i5-9500 with six physical cores and six logical CPUs, CPU-only inference and 4 GiB swap. Installed RAM increased from 16 GB (14.53 GiB usable) to 32 GB (approximately 30.25 GiB usable) in December 2026.
+The reference host uses an Intel Core i5-9500 with six physical cores and six logical CPUs, CPU inference as the reference baseline and 4 GiB swap. Installed RAM increased from 16 GB (14.53 GiB usable) to 32 GB (approximately 30.25 GiB usable) in December 2026.
+
+The NVIDIA T1000 8 GB was recognized as a CUDA device on 2026-12-28 and is temporarily removed. See [GPU screening](BENCHMARKS.md#december-28-gpu-screening).
 
 The original 6+6 inference thread allocation oversubscribed the CPU. Reducing this to 4+2 improved historical concurrent autocomplete API latency from 46.68 to 2.12 seconds and coding throughput from 3.35 to 6.19 tokens/s. This is model-specific thread tuning, not CPU affinity, isolation, exclusive core allocation or a container quota. Additional runtime threads and background processes remain scheduled by Linux.
 
@@ -122,8 +124,8 @@ See [development security](SECURITY.md), [shared AI architecture](https://github
 
 Historical validation covered tutor, coding, edit/apply, autocomplete, overlapping API and IDE requests, Python execution/debugging, Git and standalone AnythingLLM. Container status was observed, not exhaustively functionally tested. December API results include partial functional outcomes and a missed concurrent autocomplete throughput target; no new IDE validation was performed. Agent/Plan workflows, clean installation, long-duration inference, reboot credential persistence and comprehensive exposure testing remain unvalidated or deferred. Shared credential checks do not prove same-user process isolation.
 
-The architecture trades CPU-only throughput and shared resource contention for simplicity, and bounded contexts for predictable resource usage. Longer residency reduces potential cold starts at the cost of retained memory. Native IDE tooling provides direct host integration with less isolation than a separate environment.
+The CPU baseline favors simplicity over inference throughput; bounded contexts keep resource use more predictable. Longer residency reduces potential cold starts at the cost of retained memory. Native IDE tooling provides direct host integration with less isolation than a separate environment.
 
-Future options include compatible GPU acceleration, larger models, hardware-specific tuning, repeated performance regression measurements, selective repository context, validated agent workflows and automated testing pipelines. None is a prerequisite for the historical accepted workflow.
+Future options include GPU revalidation after reinstallation, larger models, hardware-specific tuning, repeated performance measurements, selective repository context, validated agent workflows and broader automated application testing. None is a prerequisite for the historical accepted workflow.
 
 See [installation](INSTALLATION.md), [troubleshooting](TROUBLESHOOTING.md), [repository overview](README.md) and [changelog](CHANGELOG.md).
